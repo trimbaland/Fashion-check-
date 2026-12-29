@@ -18,13 +18,13 @@ const art=[
  ["#1d49c4","#fff04d","close","The feeling of the catwalk without needing neon nylon or enormous trousers."],
  ["#11504d","#f8e8cb","side","Undo one or two buttons, not all of them."],
  ["#f3dc83","#17233d","behind","The blazer shoulder should follow your real shoulder, not extend dramatically past it."],
- ["#15609c","#ffffff","behind","The cloth is the event, not the branding."],
+ ["#3a78b8","#ffffff","scene","The cloth is the event, not the branding."],
  ["#f27058","#2b0b06","side","A muscular leg deserves to be seen."],
  ["#f6b93f","#46190a","close","A knit which catches daylight has more visual interest than a flat T-shirt."],
  ["#ff8438","#0d1542","behind","Open the collar and keep the outfit free of loud prints."],
  ["#c9222b","#fff3df","side","Relaxed polish rather than an actual sports outfit."],
  ["#ada0db","#18102d","behind","Let a little neckline and the texture of the fabric make the outfit feel sensual."],
- ["#74202c","#f6d9ab","close","Choose the one that makes the rest of your wardrobe feel elevated."],
+ ["#74202c","#f6d9ab","stride","Choose the one that makes the rest of your wardrobe feel elevated."],
  ["#d39a3a","#1d1709","behind","Nothing else needs to change merely because the season changes."],
  ["#a6bccd","#2a140d","side","A fabric with depth and warmth is a safer investment than the fleeting silhouette of a single show."],
  ["#c8ccd1","#121215","behind","Mix matte wool and knit to create depth."],
@@ -68,13 +68,14 @@ let tocFilter="All",wardrobeFilter="core",query="",place=0;
 const tocFilters=["All","Saved","Tailoring","Utility","Heritage","Sport","Colour"];
 const arrow='<svg width="30" height="10" viewBox="0 0 30 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M0 5h28M24 1l4 4-4 4"/></svg>';
 const img=(id,kind,alt)=>'<img data-photo="'+kind+(id-1)+'" alt="'+esc(alt)+'" decoding="async">';
-const altFor=(l,kind)=>l.name+(kind==="r"?": runway version. "+l.runway:": everyday version");
+const shot=id=>PHOTOS.x[id-1];
+const altFor=(l,kind)=>l.name+(kind==="x"?": editorial portrait":kind==="r"?": runway version. "+l.runway:": everyday version");
 const thumb=id=>'<span class="thumb" style="background-image:var(--thumbs);background-position:'+((id-1)%6*20)+'% '+(Math.floor((id-1)/6)*100/3)+'%"></span>';
 function titleHTML(l,axis="x"){const m=/^The (.+)$/.exec(l.name),rest=m?m[1]:l.name,lines=axis==="x"&&rest.length>8?rest.split(" "):[rest];
   return '<h2 class="title'+(isSans(l)?" sans":"")+'">'+(m?'<span class="the">The</span> ':"")+lines.map(w=>'<span class="fit" data-axis="'+axis+'">'+esc(w)+'</span>').join(" ")+'</h2>'}
-function figure(id,extra=""){const l=looks[id-1];return '<button class="figure" data-zoom="'+id+'" data-variant="r" aria-label="Look closer at '+esc(l.name)+', runway version"'+extra+'>'+img(id,"r",altFor(l,"r"))+'</button>'}
+function figure(id,kind="r"){const l=looks[id-1];return '<button class="figure" data-zoom="'+id+'" data-variant="'+kind+'" aria-label="Look closer at '+esc(altFor(l,kind))+'">'+img(id,kind,altFor(l,kind))+'</button>'}
 
-function coverPage(){const l=cover;return '<div class="studio cover"><h1 class="mast"><span class="fit" data-axis="x">OLLIE</span></h1><div class="figure">'+img(l.id,"r",altFor(l,"r"))+'</div><div class="veil"></div><div class="issue label"><b>'+l.when+'</b>2027</div><div class="lines">'+titleHTML(l)+'<p>'+esc(l.trend)+', and twenty-three more looks for the year ahead</p><button class="turnme" data-go="1">Open the magazine '+arrow+'</button></div><div class="sheen" id="sheen"></div></div>'}
+function coverPage(){const l=cover;return '<div class="studio cover'+(l.id===1?" portrait":"")+'"><h1 class="mast"><span class="fit" data-axis="x">OLLIE</span></h1><div class="figure">'+img(l.id,l.id===1?"x":"r",altFor(l,l.id===1?"x":"r"))+'</div><div class="veil"></div><div class="issue label"><b>'+l.when+'</b>2027</div><div class="lines">'+titleHTML(l)+'<p>'+esc(l.trend)+', and twenty-three more looks for the year ahead</p><button class="turnme" data-go="1">Open the magazine '+arrow+'</button></div><div class="sheen" id="sheen"></div></div>'}
 
 function visibleLooks(){return looks.filter(l=>tocFilter==="All"||(tocFilter==="Saved"?isSaved(l.id):l.family===tocFilter))}
 function contentsPage(){const list=visibleLooks();const p=place>2&&pages[place]&&pages[place].type==="look"?pages[place]:null;
@@ -94,13 +95,14 @@ function nextTile(n){const p=pages[n];if(!p)return "";const c=pageColours(p),id=
 
 function lookPage(id){const l=looks[id-1],a=art[id-1],mode=a[2];
   const cap='<p class="opener-cap">'+esc(l.runway.split(" · ").join(", "))+'</p>',top='<div class="opener-top label"><span>'+l.when+'</span></div>';
-  const open=mode==="close"?top+figure(id)+'<div class="slab">'+titleHTML(l)+cap+'</div>':top+titleHTML(l,mode==="side"?"y":"x")+figure(id)+cap;
+  const plate=shot(id)&&!["scene","stride"].includes(mode)&&id!==1?'<button class="plate feature" data-zoom="'+id+'" data-variant="x" aria-label="Look closer at '+esc(altFor(l,"x"))+'">'+img(id,"x",altFor(l,"x"))+'</button>':"";
+  const open=mode==="scene"?'<div class="scenery">'+img(id,"x",altFor(l,"x"))+'</div>'+top+titleHTML(l).replace("Tailor",'Ta<i class="parting"></i>ilor')+'<div class="scenery front">'+img(id,"f","")+'</div><button class="scene-tap" data-zoom="'+id+'" data-variant="x" aria-label="Look closer at '+esc(altFor(l,"x"))+'"></button>':mode==="stride"?top+titleHTML(l)+figure(id,"x"):mode==="close"?top+figure(id)+'<div class="slab">'+titleHTML(l)+cap+'</div>':top+titleHTML(l,mode==="side"?"y":"x")+figure(id)+cap;
   return '<article class="'+(isSans(l)?"sans-story":"")+'"><div class="studio '+mode+'">'+open+'</div>'+
-  '<div class="wrap"><p class="deck">'+esc(l.trend)+'</p><p class="for">'+esc(l.occasion.split(" · ").join(", "))+'</p><p class="prose drop">'+esc(l.editor)+'</p></div>'+
-  '<div class="pull"><p>'+esc(a[3])+'</p></div>'+
+  '<div class="wrap"><p class="deck">'+esc(l.trend)+'</p><p class="for">'+esc(l.occasion.split(" · ").join(", "))+'</p>'+(mode==="scene"||mode==="stride"?'<p class="cap">On the page: '+esc(l.runway.split(" · ").join(", ").replace(/^./,c=>c.toLowerCase()))+'</p>':"")+'<p class="prose drop">'+esc(l.editor)+'</p></div>'+
+  plate+'<div class="pull"><p>'+esc(a[3])+'</p></div>'+
   '<button class="plate" data-zoom="'+id+'" data-variant="e" aria-label="Look closer at '+esc(l.name)+', everyday version">'+img(id,"e",altFor(l,"e"))+'</button>'+
   '<div class="wrap"><p class="cap">Your everyday edit: '+esc(l.items.map(k=>itemInfo[k][0]).join(", "))+'. Tap to look closer.</p><h3 class="head">How to wear it</h3><p class="prose">'+esc(l.translation)+'</p></div>'+
-  '<div class="detail"><p class="cap">'+esc(itemInfo[l.items[0]][0])+'</p><div class="crop">'+img(id,"e","")+'</div></div>'+
+  (plate?"":'<div class="detail"><p class="cap">'+esc(itemInfo[l.items[0]][0])+'</p><div class="crop">'+img(id,"e","")+'</div></div>')+
   '<div class="wrap"><h3 class="head">Cut for you</h3><p class="prose">'+esc(l.fit)+'</p><p class="weather">'+esc(weather[l.season])+'</p>'+
   '<h3 class="head">The pieces</h3><div class="pieces">'+l.items.map(k=>{const n=usedIn(k).length;return piece(k,n>1?"Works in "+n+" looks":"Only in this look")}).join("")+'</div><p class="cap">Search terms for M&amp;S, John Lewis, Uniqlo, Next or good second-hand, not guaranteed stock.</p>'+
   '<h3 class="head"><label for="note'+id+'">Notes in the margin</label></h3><textarea class="margin-note" id="note'+id+'" data-note="'+id+'" placeholder="Size to try, alterations, an occasion…">'+esc(state.notes[id]||"")+'</textarea>'+
@@ -129,6 +131,7 @@ function dress(root){root.querySelectorAll("img[data-photo]").forEach(e=>{const 
 function fitTitles(root){root.querySelectorAll(".fit").forEach(e=>{const y=e.dataset.axis==="y",studio=e.closest(".studio"),h=studio.clientHeight;e.style.fontSize="100px";
     const len=y?e.offsetHeight:e.offsetWidth;if(!len)return;
     const room=y?h-190:e.parentElement.clientWidth;e.style.fontSize=Math.min(100*room/len,y?studio.clientWidth*.36:h*.2)+"px"});
+  root.querySelectorAll(".stride .title").forEach(t=>{const f=[...t.querySelectorAll(".fit")],z=Math.min(...f.map(e=>parseFloat(e.style.fontSize)));f.forEach((e,i)=>{e.style.fontSize=z*(i?.88:1)+"px"})});
   root.querySelectorAll(".behind").forEach(s=>{const t=s.querySelector(".title"),last=t.lastElementChild;s.style.setProperty("--drop",(t.offsetTop+t.offsetHeight-last.offsetHeight*.42)+"px")});
   root.querySelectorAll(".cover").forEach(s=>{const h=s.querySelector(".mast").offsetHeight;s.style.setProperty("--covertop",(10+h*.5)+"px");s.style.setProperty("--issuetop",(26+h)+"px")})}
 function mount(i){if(i<0||i>=pages.length||mounted.has(i))return;mounted.add(i);const s=leaf(i)?.querySelector(".sheet");if(!s)return;s.innerHTML=pageHTML(i);dress(s)}
@@ -203,7 +206,7 @@ let zoomLook=1,zoomVariant="r",zoom=100,pan={x:0,y:0};const fingers=new Map();le
 function openLoupe(id,variant){zoomLook=id;zoomVariant=variant;zoom=100;pan={x:0,y:0};$("loupe").showModal();updateLoupe()}
 function updateLoupe(){const l=looks[zoomLook-1],i=$("loupeImg"),src=PHOTOS[zoomVariant][zoomLook-1];if(i.src!==src)i.src=src;i.alt=altFor(l,zoomVariant);$("loupeTitle").textContent=l.name;
   const mx=i.offsetWidth*(zoom/100-1)/2,my=i.offsetHeight*(zoom/100-1)/2;pan.x=Math.max(-mx,Math.min(mx,pan.x));pan.y=Math.max(-my,Math.min(my,pan.y));
-  i.style.setProperty("--s",zoom/100);i.style.setProperty("--x",pan.x+"px");i.style.setProperty("--y",pan.y+"px");$("loupe").style.background=zoomVariant==="r"?art[zoomLook-1][0]:"#b5a690";
+  i.style.setProperty("--s",zoom/100);i.style.setProperty("--x",pan.x+"px");i.style.setProperty("--y",pan.y+"px");$("loupe").style.background=zoomVariant==="e"?"#b5a690":art[zoomLook-1][0];$("loupeEditorial").hidden=!shot(zoomLook);$("loupeEditorial").setAttribute("aria-pressed",zoomVariant==="x");
   $("loupeRunway").setAttribute("aria-pressed",zoomVariant==="r");$("loupeEveryday").setAttribute("aria-pressed",zoomVariant==="e");$("loupeValue").textContent=Math.round(zoom)+"%";$("loupeOut").disabled=zoom<=100;$("loupeIn").disabled=zoom>=400}
 function setZoom(z,cx=0,cy=0){const next=Math.max(100,Math.min(400,z)),k=next/zoom;pan={x:cx-(cx-pan.x)*k,y:cy-(cy-pan.y)*k};zoom=next;updateLoupe()}
 const stage=$("loupeStage"),centre=e=>({x:e.clientX-window.innerWidth/2,y:e.clientY-window.innerHeight/2});
@@ -213,7 +216,7 @@ stage.addEventListener("pointermove",e=>{const old=fingers.get(e.pointerId);if(!
 const lift=e=>{fingers.delete(e.pointerId);pinch=null;if(e.type==="pointerup"&&travelled<8&&!fingers.size){const t=Date.now();if(t-lastTap<320){const c=centre(e);setZoom(zoom>110?100:240,c.x,c.y);lastTap=0}else lastTap=t}};
 stage.addEventListener("pointerup",lift);stage.addEventListener("pointercancel",lift);
 stage.addEventListener("wheel",e=>{e.preventDefault();const c=centre(e);setZoom(zoom*(e.deltaY<0?1.12:.89),c.x,c.y)},{passive:false});
-$("loupeRunway").onclick=()=>{zoomVariant="r";updateLoupe()};$("loupeEveryday").onclick=()=>{zoomVariant="e";updateLoupe()};
+$("loupeEditorial").onclick=()=>{zoomVariant="x";updateLoupe()};$("loupeRunway").onclick=()=>{zoomVariant="r";updateLoupe()};$("loupeEveryday").onclick=()=>{zoomVariant="e";updateLoupe()};
 $("loupeIn").onclick=()=>setZoom(zoom*1.4);$("loupeOut").onclick=()=>setZoom(zoom/1.4);$("loupeClose").onclick=()=>$("loupe").close();
 
 /* ---- Your copy ---- */

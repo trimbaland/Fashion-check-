@@ -21,6 +21,8 @@ assert.equal(run('new Set([...PHOTOS.r,...PHOTOS.e]).size'),48);
 for(let i=0;i<24;i++)assert(run(`(looks[${i}].editor+looks[${i}].translation+looks[${i}].fit).toLowerCase().includes(art[${i}][3].toLowerCase().replace(/\\.$/,""))`),'pull quote is not from story '+(i+1));
 assert.equal(run('art.concat(seasonArt).every(a=>{const [x,y]=[luminance(a[0]),luminance(a[1])].sort((p,q)=>q-p);return (x+.05)/(y+.05)>=3})'),true);
 
+assert.equal(run('Object.values(PHOTOS.x).length'),6);for(const i of [4,13,15,19,24])assert(run(`lookPage(${i})`).includes('data-photo="x'+(i-1)+'"'),'editorial photo missing in story '+i);assert(run('coverPage()').includes('data-photo="x0"'));
+
 // Running order and pages.
 assert.equal(run('pages.length'),33);
 for(let i=1;i<=24;i++){const page=run(`lookPage(${i})`);for(const part of ['name','editor','translation','fit','trend'])assert(page.includes(run(`esc(looks[${i-1}].${part})`)),part+' missing in story '+i);assert(page.includes('data-note="'+i+'"'));assert.equal((page.match(/data-item="/g)||[]).length,run(`looks[${i-1}].items.length`))}

@@ -1,9 +1,9 @@
-# Fashion Check — OLLIE v2.0.1
+# Fashion Check — OLLIE v2.1.0
 
 A standalone personal fashion magazine for the phone. All 24 looks and 48 portraits are packaged as local assets; no application Internet or storage permissions are requested. Runway source links open in the user's installed browser, and notes export through Android's document picker.
 
 - Package: `com.ollie.styleedit`
-- Version: 2.0.1 (version code 4)
+- Version: 2.1.0 (version code 5)
 - Minimum Android: 8.0 / API 26
 - Target / compile SDK: 35
 - No third-party runtime libraries.
@@ -30,6 +30,7 @@ A standalone personal fashion magazine for the phone. All 24 looks and 48 portra
 - `workbook/magazine.js`: art direction, page templates, page turning and saved state.
 - `workbook/magazine.css`, `workbook/index.template.html`, `workbook/fonts/`: design, shell and typefaces (SIL Open Font License).
 - `workbook/photos/`: photographs used in the app, made from `workbook/images/` by `scripts/prepare-photography.py`.
+- `workbook/editorial/`: larger editorial portraits for selected looks, made page-ready by `scripts/prepare-editorial.py`.
 - `scripts/assemble-workbook.cjs`: packs everything into a single offline HTML file.
 - `src/main/`: Android WebView activity, manifest and native resources.
 - `tests/`: `test-workbook.cjs` needs only Node; `test-browser.cjs` drives the magazine in a phone-sized Chromium and needs Playwright.

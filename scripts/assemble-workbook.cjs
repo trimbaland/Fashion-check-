@@ -24,7 +24,7 @@ const parts = {
   ].join('\n'),
   __STYLES__: text('magazine.css'),
   __CONTENT__: text('content.js'),
-  __PHOTOS__: JSON.stringify({ r: ids.map(n => webp('runway-' + n + '.webp')), e: ids.map(n => webp('everyday-' + n + '.webp')), thumbs: webp('thumbs.webp') }),
+  __PHOTOS__: JSON.stringify({ r: ids.map(n => webp('runway-' + n + '.webp')), e: ids.map(n => webp('everyday-' + n + '.webp')), x: Object.fromEntries([1, 4, 13, 15, 19, 24].map(n => [n - 1, webp('editorial-' + String(n).padStart(2, '0') + '.webp')])), f: { 12: webp('front-13.webp') }, thumbs: webp('thumbs.webp') }),
   __SCRIPT__: text('magazine.js'),
 };
 let html = text('index.template.html');

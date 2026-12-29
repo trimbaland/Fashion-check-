@@ -10,7 +10,7 @@ node scripts/assemble-workbook.cjs
 KEY_ALIAS="${KEY_ALIAS:-styleedit}"
 # Set APP_ID to install a copy next to the original app, for example when signing with a different key.
 APP_ID="${APP_ID:-com.ollie.styleedit}"
-APK="deliverables/Fashion-Check-v2.0.1.apk"
+APK="deliverables/Fashion-Check-v2.1.0.apk"
 BT="$ANDROID_BUILD_TOOLS"
 rm -rf build
 mkdir -p build/classes build/dex deliverables
@@ -20,7 +20,7 @@ else
   javac -source 8 -target 8 -bootclasspath "$ANDROID_PLATFORM_JAR:$BT/core-lambda-stubs.jar" -d build/classes $(find src/main/java -name '*.java')
 fi
 "$BT/aapt2" compile --dir src/main/res -o build/resources.zip
-"$BT/aapt2" link -I "$ANDROID_PLATFORM_JAR" --manifest src/main/AndroidManifest.xml -A src/main/assets --min-sdk-version 26 --target-sdk-version 35 --rename-manifest-package "$APP_ID" --version-code 4 --version-name 2.0.1 -o build/base.apk build/resources.zip
+"$BT/aapt2" link -I "$ANDROID_PLATFORM_JAR" --manifest src/main/AndroidManifest.xml -A src/main/assets --min-sdk-version 26 --target-sdk-version 35 --rename-manifest-package "$APP_ID" --version-code 5 --version-name 2.1.0 -o build/base.apk build/resources.zip
 "$BT/d8" --min-api 26 --lib "$ANDROID_PLATFORM_JAR" --output build/dex $(find build/classes -name '*.class')
 zip -q -X -j build/base.apk build/dex/classes.dex
 "$BT/zipalign" -f -p 4 build/base.apk build/aligned.apk

@@ -20,6 +20,7 @@ const shots=process.env.SHOTS;
  const r=await p.locator('#riffle').boundingBox();await swipe(p,r.x+30,r.y+20,r.x+r.width*.62,r.y+20,async()=>{if(shots)await p.waitForTimeout(300);await snap(p,'riffle')});assert(await at(p)>14,'riffle jumps');
  await p.evaluate(()=>goTo(4,false));await p.tap('.leaf[data-leaf="4"] .figure',{position:{x:180,y:300}});await p.waitForTimeout(200);assert(await p.evaluate(()=>loupe.open));
  await p.touchscreen.tap(180,250);await p.waitForTimeout(80);await p.touchscreen.tap(180,250);await p.waitForTimeout(150);assert.equal(await p.textContent('#loupeValue'),'240%');await snap(p,'loupe');
+ await p.tap('#loupeEditorial');await p.waitForTimeout(150);assert(await p.evaluate(()=>loupeImg.naturalWidth>0&&loupeImg.src===PHOTOS.x[0]));assert(await p.evaluate(()=>[...loupe.querySelectorAll('.loupe-bar button')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})),'zoom buttons fit');await snap(p,'loupe-editorial');
  assert.equal(await p.evaluate(()=>magazineBack()),true);assert.equal(await p.evaluate(()=>loupe.open),false);
  await p.fill('#note1','Try a 40 regular');await p.locator('.leaf[data-leaf="4"] [data-item]').first().tap();
  await p.tap('#toContents');await p.waitForTimeout(200);assert.equal(await at(p),1);await p.tap('[data-toc="Saved"]');await p.waitForTimeout(100);assert.equal(await p.locator('.leaf[data-leaf="1"] .toc').count(),1);await snap(p,'contents-saved');
