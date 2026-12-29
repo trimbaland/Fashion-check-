@@ -215,7 +215,7 @@ public final class MainActivity extends Activity {
                     android.content.pm.PackageInfo info = WebView.getCurrentWebViewPackage();
                     if (info != null) provider = info.packageName + " " + info.versionName;
                 } catch (RuntimeException | LinkageError ignored) {}
-                String report = "OLLIE Fashion Check 2.0.0\nAndroid " + Build.VERSION.RELEASE
+                String report = "OLLIE Fashion Check 2.0.1\nAndroid " + Build.VERSION.RELEASE
                     + " (API " + Build.VERSION.SDK_INT + ")\nWebView: " + provider
                     + "\nMode: " + (fallback ? "bundled file" : "direct HTML")
                     + "\nError: " + lastError;
