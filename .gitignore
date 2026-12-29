@@ -1,0 +1,22 @@
+# Build products and generated offline HTML
+/build/
+/deliverables/
+/src/main/assets/index.html
+*.apk
+*.apk.idsig
+*.aab
+# Signing material must always remain private
+/private-signing/
+*.p12
+*.jks
+*.keystore
+*.pem
+*.key
+**/password.txt
+.env
+.env.*
+# Original reference photography is not part of the project
+/references/
+/generated_images/
+node_modules/
+.DS_Store

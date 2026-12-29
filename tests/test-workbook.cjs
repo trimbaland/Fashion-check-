@@ -1,0 +1,47 @@
+require('node:child_process').execFileSync(process.execPath, ['scripts/assemble-workbook.cjs'], {stdio:'inherit'});
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const makeEl=(id='')=>({id,innerHTML:'',textContent:'',value:'',open:false,clientWidth:400,clientHeight:600,offsetWidth:400,offsetHeight:600,scrollTop:0,scrollLeft:0,style:{setProperty(){}},classList:{add(){},remove(){},toggle(){}},setAttribute(k,v){this[k]=String(v)},addEventListener(){},querySelectorAll(){return []},showModal(){this.open=true},close(){this.open=false},scrollIntoView(){},getBoundingClientRect(){return{left:0,right:400,top:0,bottom:600}}});
+const els=new Map();const doc={addEventListener(){},documentElement:makeEl(),getElementById(id){if(!els.has(id))els.set(id,makeEl(id));return els.get(id)},querySelectorAll(){return []},createElement(){return makeEl()}};
+let exported=null,nativeSaved=null,readyCount=0;const store={};
+const bridge={saveNotes(text){exported=text},getState(){return nativeSaved},saveState(json){nativeSaved=json;return true},ready(){readyCount++}};
+function createContext(storage,androidBridge){return vm.createContext({console,window:{addEventListener(){},AndroidWorkbook:androidBridge},document:doc,localStorage:storage,setTimeout:()=>1,clearTimeout(){},confirm:()=>true,URL,Blob,Date})}
+const context=createContext({getItem:k=>store[k]||null,setItem:(k,v)=>store[k]=v},bridge);
+const js=fs.readFileSync('src/main/assets/index.html','utf8').split('<script>')[1].split('</script>')[0];
+vm.runInContext(js,context);
+const run=s=>vm.runInContext(s,context);
+assert.equal(readyCount,1);
+assert.equal(run('looks.length'),24);
+assert.equal(run('new Set(looks.map(l=>l.when)).size'),12);assert.equal(run('[...new Set(looks.map(l=>l.when))].every(m=>looks.filter(l=>l.when===m).length===2)'),true);
+assert.equal(run('new Set(looks.map(l=>l.id)).size'),24);
+assert.equal(run('looks.every(l=>l.items.every(k=>itemInfo[k])&&l.sources.every(k=>sources[k]))'),true);
+assert.equal(run('looks.every(l=>l.col>=0&&l.col<3&&l.sheet>=0&&l.sheet<8)'),true);
+assert.equal(run('new Set(looks.map(l=>l.sheet)).size'),8);
+for(let i=0;i<4;i++){run('switchSeason('+i+')');assert.equal(run('visibleLooks().length'),6);assert.equal((doc.getElementById('grid').innerHTML.match(/class="look-card"/g)||[]).length,6);}
+for(let i=1;i<=24;i++){run('openLook('+i+')');assert.equal(doc.getElementById('lookDialog').open,true);assert(doc.getElementById('lookContent').innerHTML.includes(run('looks['+(i-1)+'].name')));assert(doc.getElementById('lookContent').innerHTML.includes('My notes'));assert.equal((doc.getElementById('lookContent').innerHTML.match(/data-zoom="/g)||[]).length,2);}
+run('openLook(1);toggleSave(1);setOwned("espressoPolo",true);state.notes[1]="Try this";persist()');assert.equal(run('isSaved(1)'),true);assert.equal(run('state.owned.includes("espressoPolo")'),true);assert.equal(JSON.parse(Object.values(store)[0]).notes[1],'Try this');
+run('openZoom(1);setZoom(200)');assert.equal(doc.getElementById('zoomDialog').open,true);assert.equal(doc.getElementById('zoomValue').textContent,'200%');
+assert(doc.getElementById('zoomInner').style!==undefined);assert.equal(doc.getElementById('zoomSubtitle').textContent,'Everyday interpretation');
+run('savedMode=true;filter="All";renderMain()');assert.equal(run('visibleLooks().length'),1);
+doc.getElementById('wardrobeFilter').value='saved';run('renderWardrobe()');assert.equal((doc.getElementById('wardrobeList').innerHTML.match(/class="wardrobe-item"/g)||[]).length,4);
+doc.getElementById('wardrobeFilter').value='all';run('renderWardrobe()');assert(run('wardrobeIDs().length')>30);
+run('state.notes[1]="Try this"; $("exportNotes").onclick()');assert(exported&&exported.includes('Try this')&&exported.includes('THE MILANESE')===false);assert(exported.includes('The Milanese'));assert(exported.includes('[x] Espresso merino'));
+assert.equal(run('new Set(images).size'),8);
+assert.equal(run('looks.every(l=>l.items.every(k=>itemInfo[k]))'),true);
+assert.equal(JSON.parse(nativeSaved).notes[1],'Try this');
+const originalJSON=nativeSaved;
+let migrated=null;
+const oldData=JSON.stringify({saved:[5,5,999],owned:['indigoJeans','invalid'],notes:{5:'Old note',25:'invalid'}});
+const migration=createContext({getItem:()=>oldData,setItem(){}},{getState:()=>null,saveState:s=>{migrated=JSON.parse(s);return true},ready(){}});
+vm.runInContext(js,migration);
+assert.deepStrictEqual(migrated.saved,[5]);assert.deepStrictEqual(migrated.owned,['indigoJeans']);assert.deepStrictEqual(migrated.notes,{'5':'Old note'});
+const fallback=createContext({getItem(){throw Error('localStorage unavailable')},setItem(){throw Error('localStorage unavailable')}},{getState:()=>originalJSON,saveState:s=>{nativeSaved=s;return true},ready(){}});
+vm.runInContext(js,fallback);
+assert.equal(vm.runInContext('state.notes[1]',fallback),'Try this');
+assert.equal(vm.runInContext('isSaved(1)',fallback),true);
+vm.runInContext('state.notes[1]="Fallback save";persist()',fallback);
+assert.equal(JSON.parse(nativeSaved).notes[1],'Fallback save');
+const corrupt=createContext({getItem:()=>'{bad json',setItem(){}},{getState:()=>'{bad json',ready(){}});
+vm.runInContext(js,corrupt);
+assert.equal(vm.runInContext('state.saved.length',corrupt),0);
+console.log('PASS native readiness handshake, local storage migration, corrupted-state recovery, native fallback storage.');
+console.log('PASS Android bridge export, embedded images, data integrity; 24 unique look dialogs, 4 season navigation, notes and favourite storage, wardrobe checks and saved filter, zoom state and variant. Browser layout not tested.');
