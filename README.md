@@ -1,9 +1,9 @@
-# Fashion Check — OLLIE v2.2.0
+# Fashion Check — OLLIE v2.2.1
 
 A standalone personal fashion magazine for the phone. All 24 looks and 48 portraits are packaged as local assets; no application Internet or storage permissions are requested. Runway source links open in the user's installed browser, and notes export through Android's document picker.
 
 - Package: `com.ollie.styleedit`
-- Version: 2.2.0 (version code 6)
+- Version: 2.2.1 (version code 7)
 - Minimum Android: 8.0 / API 26
 - Target / compile SDK: 35
 - No third-party runtime libraries.
