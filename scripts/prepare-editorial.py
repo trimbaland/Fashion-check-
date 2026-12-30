@@ -58,3 +58,17 @@ Image.fromarray(np.vstack([top, photo]).clip(0, 255).round().astype("uint8")).sa
 front = Image.new("RGBA", (w, h + EXTRA))
 front.paste(cutout("13").crop((0, 0, w, 700)), (0, EXTRA))
 front.save(out / "front-13.webp", quality=88, alpha_quality=90, method=6)
+
+# Contents pictures for the looks that have a new portrait.
+COLOURS = {"01": "#cf6a34", "19": "#74202c"}
+sheet = Image.open(out / "thumbs.webp").convert("RGB")
+for n, box in {"01": (180, 230, 820, 1043), "13": (170, 90, 770, 852), "19": (290, 110, 850, 821)}.items():
+    if n == "13":
+        tile = picture(n).crop(box).resize((222, 282), Image.LANCZOS)
+    else:
+        tile = Image.new("RGBA", (222, 282), COLOURS[n])
+        tile.alpha_composite(Image.open(out / f"editorial-{n}.webp").convert("RGBA").crop(box).resize((222, 282), Image.LANCZOS))
+        tile = tile.convert("RGB")
+    i = int(n) - 1
+    sheet.paste(tile, (i % 6 * 222, i // 6 * 282))
+sheet.save(out / "thumbs.webp", quality=86, method=6)

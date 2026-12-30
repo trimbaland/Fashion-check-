@@ -1,9 +1,9 @@
-# Fashion Check — OLLIE v2.1.0
+# Fashion Check — OLLIE v2.2.0
 
 A standalone personal fashion magazine for the phone. All 24 looks and 48 portraits are packaged as local assets; no application Internet or storage permissions are requested. Runway source links open in the user's installed browser, and notes export through Android's document picker.
 
 - Package: `com.ollie.styleedit`
-- Version: 2.1.0 (version code 5)
+- Version: 2.2.0 (version code 6)
 - Minimum Android: 8.0 / API 26
 - Target / compile SDK: 35
 - No third-party runtime libraries.
@@ -15,6 +15,8 @@ A standalone personal fashion magazine for the phone. All 24 looks and 48 portra
 - 33 pages: a cover that changes with the month, contents, the cut, four seasons of six stories, wardrobe, and behind the pages.
 - Swipe sideways to turn a page, scroll down to read a story, run a thumb along the bottom edge to flick through the issue.
 - Saving a look folds its corner. Tapping an outfit opens a pinch-to-zoom view with runway and everyday versions.
+- The wardrobe page ranks looks by how many of their pieces are owned and suggests the pieces that help most.
+- Aa opens reading settings: three text sizes, and white or evening paper. They are stored in WebView storage only.
 - The native shell adds haptic ticks (`tick`) and carries each page's colour behind the system bars (`setPageColour`). Back closes the zoom view, then goes to the contents, the cover, and out.
 
 ## Startup recovery in 1.0.1

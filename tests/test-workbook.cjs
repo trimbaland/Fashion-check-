@@ -36,6 +36,10 @@ assert.equal(run('isSaved(1)'),true);assert.equal(JSON.parse(nativeSaved).notes[
 run('tocFilter="Saved"');assert.equal(run('visibleLooks().length'),1);run('tocFilter="Sport"');assert.equal(run('visibleLooks().every(l=>l.family==="Sport")'),true);
 run('wardrobeFilter="saved"');assert.equal(run('wardrobeItems().length'),4);run('wardrobeFilter="core"');assert.equal(run('wardrobeItems().length'),10);
 run('wardrobeFilter="owned"');assert.equal(run('wardrobeItems().length'),5);run('wardrobeFilter="all";query="velvet"');assert.equal(run('wardrobeItems().length'),1);
+{const before=run('JSON.stringify(state.owned)');run('state.owned=[]');assert.equal(run('ownsLine(looks[0])'),'You own 0 of 4');
+run('state.owned=looks[10].items.slice(1)');assert.equal(run('closest()[0].id'),11);assert.equal(run('bestBuys()[0].k'),run('looks[10].items[0]'));assert(run('outfits()').includes('Completes The Open Collar'));
+run('state.owned=[...looks[10].items]');assert(run('outfits()').includes('Ready to wear')&&run('ownsLine(looks[10])').startsWith('You own every piece'));
+run('state.owned=wardrobeIDs()');assert.equal(run('bestBuys().length'),0);assert(run('outfits()').includes('Ready to wear'));run('state.owned='+before)}
 run('exportNotes()');assert(exported.includes('Try this')&&exported.includes('The Milanese')&&exported.includes('[x] Espresso merino'));
 run('openLoupe(3,"e");setZoom(200)');assert.equal(el('loupe').open,true);assert.equal(el('loupeValue').textContent,'200%');run('setZoom(9000)');assert.equal(el('loupeValue').textContent,'400%');
 assert.equal(run('window.magazineBack()'),true);assert.equal(el('loupe').open,false);assert.equal(run('window.magazineBack()'),false);

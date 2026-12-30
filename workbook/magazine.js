@@ -38,7 +38,9 @@ const weather=["On cold or wet days, add your brown puffer or a warm coat and us
 const isSans=l=>l.family==="Utility"||l.family==="Sport";
 
 /* ---- Saved state: same key and format as version 1, so an update keeps everything ---- */
-const storageKey="ollie-style-workbook-2027-v1",placeKey="ollie-magazine-place";
+const storageKey="ollie-style-workbook-2027-v1",placeKey="ollie-magazine-place",readingKey="ollie-magazine-reading",turnedKey="ollie-magazine-turned";
+let reading={size:1,paper:"day"};
+try{const v=JSON.parse(localStorage.getItem(readingKey));if(v)reading={size:[1,1.15,1.3].includes(v.size)?v.size:1,paper:v.paper==="night"?"night":"day"}}catch(e){}
 let state={saved:[],owned:[...ownedInitial],notes:{}};
 function decodeState(raw){try{const s=JSON.parse(raw);if(!s||!Array.isArray(s.saved)||!Array.isArray(s.owned)||!s.notes||typeof s.notes!=="object"||Array.isArray(s.notes))return null;const notes={};for(const [k,v] of Object.entries(s.notes)){const id=Number(k);if(Number.isInteger(id)&&id>=1&&id<=24&&typeof v==="string")notes[id]=v}return {saved:[...new Set(s.saved.filter(x=>Number.isInteger(x)&&x>=1&&x<=24))],owned:[...new Set(s.owned.filter(x=>typeof x==="string"&&Object.prototype.hasOwnProperty.call(itemInfo,x)))],notes}}catch(e){return null}}
 let nativeState=null,browserState=null;
@@ -48,7 +50,7 @@ state=nativeState||browserState||state;
 function persist(){const json=JSON.stringify(state);let ok=false;try{localStorage.setItem(storageKey,json);ok=true}catch(e){}return !!callNative("saveState",json)||ok}
 const isSaved=id=>state.saved.includes(id);
 function toggleSave(id){state.saved=isSaved(id)?state.saved.filter(x=>x!==id):[...state.saved,id];const ok=persist();callNative("tick",true);syncSave();refresh("contents","wardrobe");if(!ok)toast("Saved for this session only")}
-function setOwned(id,on){state.owned=on?[...new Set([...state.owned,id])]:state.owned.filter(x=>x!==id);persist();callNative("tick",false);document.querySelectorAll('[data-item="'+id+'"]').forEach(e=>{e.checked=on});const t=$("tally");if(t)t.innerHTML=tally()}
+function setOwned(id,on){state.owned=on?[...new Set([...state.owned,id])]:state.owned.filter(x=>x!==id);persist();callNative("tick",false);document.querySelectorAll('[data-item="'+id+'"]').forEach(e=>{e.checked=on});const t=$("tally");if(t)t.innerHTML=tally();refresh("contents");const o=$("outfits");if(o)o.innerHTML=outfits();document.querySelectorAll("[data-owns]").forEach(e=>{e.textContent=ownsLine(looks[e.dataset.owns-1])})}
 let toastTimer;function toast(s){$("toast").textContent=s;$("toast").classList.add("visible");clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").classList.remove("visible"),2200)}
 
 /* ---- The running order ---- */
@@ -60,7 +62,7 @@ const pageNamed=t=>pages.findIndex(p=>p.type===t);
 // The cover star is this month's look. Until 2027 starts, the magazine is on its January issue.
 function coverLook(now=new Date()){const m=now.getFullYear()<2027?0:now.getMonth();return looks.find(l=>l.when===months[m])}
 const cover=coverLook();
-function pageColours(p){if(p.type==="look")return art[p.id-1];if(p.type==="season")return seasonArt[p.season];if(p.type==="cover")return art[cover.id-1];return ["#ffffff","#111012"]}
+function pageColours(p){if(p.type==="look")return art[p.id-1];if(p.type==="season")return seasonArt[p.season];if(p.type==="cover")return art[cover.id-1];return reading.paper==="night"?["#151317","#f1edf0"]:["#ffffff","#111012"]}
 function pageTitle(p){return p.type==="look"?looks[p.id-1].name:p.type==="season"?seasons[p.season].name:{cover:"Cover",contents:"Contents",letter:"The cut",wardrobe:"My wardrobe",colophon:"Behind the pages"}[p.type]}
 
 /* ---- Page rendering ---- */
@@ -79,12 +81,12 @@ function coverPage(){const l=cover;return '<div class="studio cover'+(l.id===1?"
 
 function visibleLooks(){return looks.filter(l=>tocFilter==="All"||(tocFilter==="Saved"?isSaved(l.id):l.family===tocFilter))}
 function contentsPage(){const list=visibleLooks();const p=place>2&&pages[place]&&pages[place].type==="look"?pages[place]:null;
-  return '<div class="wrap"><h2 class="big">Contents</h2>'+(p?'<button class="resume" data-go="'+place+'">Pick up at <b>'+esc(pageTitle(p))+'</b></button>':"")+
+  return '<div class="wrap"><h2 class="big">Contents</h2>'+(p?'<button class="resume" data-go="'+place+'">Pick up at <b>'+esc(pageTitle(p))+'</b></button>':"")+(tocFilter==="All"?'<button class="resume wear" data-go="'+pageNamed("wardrobe")+'">'+(missing(closest()[0]).length?"Closest to ready: ":"Ready to wear: ")+'<b>'+esc(closest()[0].name)+'</b></button>':"")+
   '<div class="chips" role="group" aria-label="Filter the stories">'+tocFilters.map(f=>'<button class="chip" data-toc="'+f+'" aria-pressed="'+(f===tocFilter)+'">'+f+'</button>').join("")+'</div>'+
   (list.length?seasons.map((s,i)=>{const g=list.filter(l=>l.season===i);return g.length?'<button class="toc-season" data-go="'+pages.findIndex(p=>p.type==="season"&&p.season===i)+'"><span>'+s.name+'</span><span class="label">'+s.short+'</span></button>'+g.map(l=>'<button class="toc'+(isSaved(l.id)?" saved":"")+'" data-go="'+pageOf(l.id)+'">'+thumb(l.id)+'<span><b>'+esc(l.name)+'</b><small>'+l.when+'. '+esc(l.trend)+'</small></span><span class="pg">'+(pageOf(l.id)+1)+'</span></button>').join(""):""}).join(""):'<p class="none">No pages saved yet. Tap Save on any story and its corner folds down, then it waits for you here.</p>')+
   (tocFilter==="All"?'<button class="toc-season" data-go="'+pageNamed("wardrobe")+'"><span>My wardrobe</span><span class="label">'+(pageNamed("wardrobe")+1)+'</span></button><button class="toc-season" data-go="'+pageNamed("colophon")+'"><span>Behind the pages</span><span class="label">'+(pageNamed("colophon")+1)+'</span></button>':"")+'</div><div class="end"></div>'}
 
-function letterPage(){return '<div class="wrap"><h2 class="big">The cut</h2><p class="deck" style="padding-top:22px">Modern Continental Masculinity.</p><p class="prose drop" style="--tone:#b3121d">Twenty-four signature looks inspired by the runways, translated into a wearable wardrobe around you. Edited for Ollie: 173 cm, around 80 kg, muscular shoulders and thighs, real-life British weather and European escapes.</p><ol class="laws">'+laws.map(x=>'<li><b>'+esc(x[0])+'</b><p>'+esc(x[1])+'</p></li>').join("")+'</ol></div>'+nextTile(3)}
+function letterPage(){return '<div class="wrap"><h2 class="big">The cut</h2><p class="deck" style="padding-top:22px">Modern Continental Masculinity.</p><p class="prose drop" style="--tone:var(--accent)">Twenty-four signature looks inspired by the runways, translated into a wearable wardrobe around you. Edited for Ollie: 173 cm, around 80 kg, muscular shoulders and thighs, real-life British weather and European escapes.</p><ol class="laws">'+laws.map(x=>'<li><b>'+esc(x[0])+'</b><p>'+esc(x[1])+'</p></li>').join("")+'</ol></div>'+nextTile(3)}
 
 function seasonPage(i){const s=seasons[i],a=seasonArt[i];return '<div class="studio trio"><div class="opener-top label"><span>'+s.when+'</span></div><h2 class="title" style="z-index:0">'+s.name.split(" ").map(w=>'<span class="fit" data-axis="x">'+w+'</span>').join(" ")+'</h2>'+a[2].map(id=>figure(id)).join("")+'</div><div class="wrap"><p class="deck">'+esc(s.sub)+'</p><p class="for">'+esc(s.status)+'</p><p class="prose drop">'+esc(s.intro)+'</p><div style="margin-top:36px;border-top:2px solid var(--ink)">'+looks.filter(l=>l.season===i).map(l=>'<button class="toc" data-go="'+pageOf(l.id)+'">'+thumb(l.id)+'<span><b>'+esc(l.name)+'</b><small>'+l.when+'. '+esc(l.occasion)+'</small></span><span class="pg">'+(pageOf(l.id)+1)+'</span></button>').join("")+'</div></div><div class="end"></div>'}
 
@@ -104,18 +106,27 @@ function lookPage(id){const l=looks[id-1],a=art[id-1],mode=a[2];
   '<div class="wrap"><p class="cap">Your everyday edit: '+esc(l.items.map(k=>itemInfo[k][0]).join(", "))+'. Tap to look closer.</p><h3 class="head">How to wear it</h3><p class="prose">'+esc(l.translation)+'</p></div>'+
   (plate?"":'<div class="detail"><p class="cap">'+esc(itemInfo[l.items[0]][0])+'</p><div class="crop">'+img(id,"e","")+'</div></div>')+
   '<div class="wrap"><h3 class="head">Cut for you</h3><p class="prose">'+esc(l.fit)+'</p><p class="weather">'+esc(weather[l.season])+'</p>'+
-  '<h3 class="head">The pieces</h3><div class="pieces">'+l.items.map(k=>{const n=usedIn(k).length;return piece(k,n>1?"Works in "+n+" looks":"Only in this look")}).join("")+'</div><p class="cap">Search terms for M&amp;S, John Lewis, Uniqlo, Next or good second-hand, not guaranteed stock.</p>'+
+  '<h3 class="head">The pieces</h3><p class="for" data-owns="'+id+'">'+ownsLine(l)+'</p><div class="pieces">'+l.items.map(k=>{const n=usedIn(k).length;return piece(k,n>1?"Works in "+n+" looks":"Only in this look")}).join("")+'</div><p class="cap">Search terms for M&amp;S, John Lewis, Uniqlo, Next or good second-hand, not guaranteed stock.</p>'+
   '<h3 class="head"><label for="note'+id+'">Notes in the margin</label></h3><textarea class="margin-note" id="note'+id+'" data-note="'+id+'" placeholder="Size to try, alterations, an occasion…">'+esc(state.notes[id]||"")+'</textarea>'+
   '<h3 class="head">On the runway</h3><div class="reads">'+sourceLinks(l.sources)+'</div><p class="cap">Portraits are AI visualisations based on your photos, not designer campaign photography.</p></div>'+nextTile(pageOf(id)+1)+'</article>'}
 
 const coreIDs=["charcoalTrousers","indigoJeans","beigeJeans","ivoryPolo","brownLoafers","navyHarrington","stoneChinos","whiteTee","oliveField","brownPuffer"];
 const wardrobeFilters={core:"Core ten",all:"Everything",missing:"To find",owned:"Owned",saved:"From saved looks",season:"This season"};
 const wardrobeIDs=()=>[...new Set(looks.flatMap(l=>l.items))];
-function wardrobeItems(){const has=k=>state.owned.includes(k);const test={core:k=>coreIDs.includes(k),all:()=>true,missing:k=>!has(k),owned:has,saved:k=>usedIn(k).some(l=>isSaved(l.id)),season:k=>usedIn(k).some(l=>l.season===cover.season)}[wardrobeFilter];
+function wardrobeItems(){const test={core:k=>coreIDs.includes(k),all:()=>true,missing:k=>!has(k),owned:has,saved:k=>usedIn(k).some(l=>isSaved(l.id)),season:k=>usedIn(k).some(l=>l.season===cover.season)}[wardrobeFilter];
   return wardrobeIDs().filter(k=>test(k)&&itemInfo[k].join(" ").toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>has(a)-has(b)||usedIn(b).length-usedIn(a).length||itemInfo[a][0].localeCompare(itemInfo[b][0]))}
 function wardrobeList(){const items=wardrobeItems();return items.length?items.map(k=>{const u=usedIn(k);return piece(k,u.map(l=>l.name).join(", "))}).join(""):'<p class="none">Nothing here yet. Try Everything, or a different search.</p>'}
 function tally(){const ids=wardrobeIDs(),n=ids.filter(k=>state.owned.includes(k)).length;return '<div><b>'+n+'</b><span>pieces owned</span></div><div><b>'+(ids.length-n)+'</b><span>to consider,<br>not a shopping list</span></div>'}
-function wardrobePage(){return '<div class="wrap"><h2 class="big">My wardrobe</h2><p class="prose">Mark what you already own. Start with the core ten and substitute similar items. Your dark brown Supima polo, light beige jeans, dark indigo jeans and brown puffer already anchor several outfits.</p><div class="tally" id="tally">'+tally()+'</div><div class="chips" role="group" aria-label="Filter the pieces">'+Object.entries(wardrobeFilters).map(([k,v])=>'<button class="chip" data-ward="'+k+'" aria-pressed="'+(k===wardrobeFilter)+'">'+v+'</button>').join("")+'</div><input class="search" id="wardrobeSearch" type="search" placeholder="Search the pieces" aria-label="Search the pieces" value="'+esc(query)+'"><div class="pieces" id="wardrobeList">'+wardrobeList()+'</div></div><div class="end"></div>'}
+// What can be worn now, what is nearly there, and which single piece helps most.
+const has=k=>state.owned.includes(k),missing=l=>l.items.filter(k=>!has(k));
+function ownsLine(l){const n=missing(l).length;return n?"You own "+(l.items.length-n)+" of "+l.items.length:"You own every piece. Wear it."}
+function closest(){return [...looks].sort((a,b)=>missing(a).length-missing(b).length||(b.season===cover.season)-(a.season===cover.season)||a.id-b.id).slice(0,Math.max(4,Math.min(8,looks.filter(l=>!missing(l).length).length)))}
+function bestBuys(){return wardrobeIDs().filter(k=>!has(k)).map(k=>({k,uses:usedIn(k),done:usedIn(k).filter(l=>missing(l).length===1)})).sort((a,b)=>b.done.length-a.done.length||b.uses.length-a.uses.length||itemInfo[a.k][0].localeCompare(itemInfo[b.k][0])).slice(0,3)}
+const names=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a.at(-1);
+function outfits(){const list=closest(),ready=list.filter(l=>!missing(l).length).length,buys=bestBuys();
+  return '<h3 class="head">'+(ready?"Ready to wear":"Closest to ready")+'</h3><div class="fits">'+list.map(l=>{const m=missing(l);return '<button class="toc" data-go="'+pageOf(l.id)+'">'+thumb(l.id)+'<span><b>'+esc(l.name)+'</b><small class="need">'+(m.length?"Needs "+esc(names(m.map(k=>itemInfo[k][0].replace(/^./,c=>c.toLowerCase())))):"You own every piece")+'</small><span class="meter" aria-hidden="true">'+[...l.items].sort((a,b)=>has(b)-has(a)).map(k=>'<i'+(has(k)?' class="has"':"")+'></i>').join("")+'</span></span><span class="pg">'+(pageOf(l.id)+1)+'</span></button>'}).join("")+'</div>'+
+  (buys.length?'<h3 class="head">Best next pieces</h3><ol class="buys">'+buys.map(b=>'<li><span class="count">'+b.uses.length+'</span><div><b>'+esc(itemInfo[b.k][0])+'</b><small>'+(b.uses.length>1?"Looks it works in":"Look it works in")+(b.done.length?". Completes "+esc(names(b.done.map(l=>l.name))):"")+'</small></div></li>').join("")+'</ol>':"")}
+function wardrobePage(){return '<div class="wrap"><h2 class="big">My wardrobe</h2><p class="prose">Mark what you already own. Start with the core ten and substitute similar items. Your dark brown Supima polo, light beige jeans, dark indigo jeans and brown puffer already anchor several outfits.</p><div class="tally" id="tally">'+tally()+'</div><div id="outfits">'+outfits()+'</div><h3 class="head">Every piece</h3><div class="chips" role="group" aria-label="Filter the pieces">'+Object.entries(wardrobeFilters).map(([k,v])=>'<button class="chip" data-ward="'+k+'" aria-pressed="'+(k===wardrobeFilter)+'">'+v+'</button>').join("")+'</div><input class="search" id="wardrobeSearch" type="search" placeholder="Search the pieces" aria-label="Search the pieces" value="'+esc(query)+'"><div class="pieces" id="wardrobeList">'+wardrobeList()+'</div></div><div class="end"></div>'}
 function colophonPage(){return '<div class="wrap"><h2 class="big">Behind the pages</h2><p class="prose">Researched 29 December 2026. The runway-side portraits are original AI-generated editorial interpretations of reported runway trends, not photographs of real designer shows. Read the linked reports to see the actual collections. Late 2027 is a forward-looking wardrobe plan, not a claim about shows that have yet to happen.</p><p class="prose">Style is a practical expression of who you are. These are visual suggestions, not fit guarantees. Portraits are approximations of your photographs, and clothing descriptions are shopping criteria, not verified stock.</p><h3 class="head">Your copy</h3><p class="prose">Saved looks, pieces and notes stay private on this phone. Export them as a text file to keep or move them.</p><button class="wide solid" id="exportNotes">Export my notes</button><button class="wide" id="resetWorkbook">Reset my copy</button><h3 class="head">Further reading</h3><div class="reads">'+Object.keys(sources).map(k=>'<a href="'+esc(sources[k].url)+'" target="_self" rel="noopener">'+esc(sources[k].title)+'<small>'+esc(sources[k].date)+'. '+esc(sources[k].note)+'</small></a>').join("")+'</div><button class="wide" data-go="0">Back to the cover</button></div><div class="end"></div>'}
 function pageHTML(i){const p=pages[i];return p.type==="look"?lookPage(p.id):p.type==="season"?seasonPage(p.season):{cover:coverPage,contents:contentsPage,letter:letterPage,wardrobe:wardrobePage,colophon:colophonPage}[p.type]()}
 
@@ -126,7 +137,14 @@ $("riffleTicks").innerHTML=pages.map(p=>'<i class="'+(p.type==="look"?"":"head")
 $("riffle").setAttribute("aria-valuemax",pages.length);
 document.documentElement.style.setProperty("--thumbs","url("+PHOTOS.thumbs+")");
 const leaf=i=>book.querySelector('[data-leaf="'+i+'"]');
-function dress(root){root.querySelectorAll("img[data-photo]").forEach(e=>{const k=e.dataset.photo;e.src=PHOTOS[k[0]][+k.slice(1)]});fitTitles(root)}
+function dress(root){root.querySelectorAll("img[data-photo]").forEach(e=>{const k=e.dataset.photo;e.src=PHOTOS[k[0]][+k.slice(1)];e.decode?.().catch(()=>{})});fitTitles(root)}
+// Reading settings: paper colour and text size.
+function contrast(a,b){const [x,y]=[luminance(a),luminance(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05)}
+function dressLeaves(){const night=reading.paper==="night",root=document.documentElement;root.classList.toggle("night",night);root.style.setProperty("--type",reading.size);
+  pages.forEach((p,i)=>{const l=leaf(i);if(!l)return;const c=pageColours(p),tone=night&&contrast(c[0],"#151317")<3?(contrast(c[1],"#151317")>=3?c[1]:"#f1edf0"):c[0],next=pages[i+1]?pageColours(pages[i+1])[0]:c[0];Object.entries({pbg:c[0],pon:c[1],tone,under:next}).forEach(([k,v])=>l.style.setProperty("--"+k,v))})}
+function setReading(change){Object.assign(reading,change);try{localStorage.setItem(readingKey,JSON.stringify(reading))}catch(e){}dressLeaves();
+  const s=leaf(current)?.querySelector(".sheet"),at=s?s.scrollTop/(s.scrollHeight||1):0;[...mounted].forEach(i=>{unmount(i);mount(i)});if(s)s.scrollTop=at*s.scrollHeight;arrive(current,true);show(current);markReading()}
+function markReading(){document.querySelectorAll("[data-size]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.size===reading.size));document.querySelectorAll("[data-paper]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.paper===reading.paper))}
 // Display type is set to the exact width of the page, like a printed headline.
 function fitTitles(root){root.querySelectorAll(".fit").forEach(e=>{const y=e.dataset.axis==="y",studio=e.closest(".studio"),h=studio.clientHeight;e.style.fontSize="100px";
     const len=y?e.offsetHeight:e.offsetWidth;if(!len)return;
@@ -143,16 +161,17 @@ function arrive(i,quiet,later){const moved=i!==current;current=i;if(!later)aroun
   pages.forEach((_,k)=>{const t=$("riffleTicks").children?.[k];if(t){t.classList.toggle("on",k===i);t.classList.remove("near")}});
   $("riffle").setAttribute("aria-valuenow",i+1);$("riffle").setAttribute("aria-valuetext",pageTitle(p));syncSave();
   if(moved&&!quiet)callNative("tick",false);
+  if(moved&&!turned){turned=true;try{localStorage.setItem(turnedKey,"1")}catch(e){}}
   if(p.type==="look"){place=i;try{localStorage.setItem(placeKey,String(i))}catch(e){}refresh("contents")}
   tilt(p.type==="cover")}
 function luminance(hex){const [r,g,b]=[1,3,5].map(k=>parseInt(hex.slice(k,k+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b}
-function syncSave(){const p=pages[current],b=$("fold");b.hidden=p.type!=="look";if(p.type==="look")b.textContent=isSaved(p.id)?"Saved":"Save";b.setAttribute("aria-pressed",p.type==="look"&&isSaved(p.id));document.querySelectorAll("[data-save]").forEach(e=>e.setAttribute("aria-pressed",isSaved(+e.dataset.save)))}
+function syncSave(){const p=pages[current],b=$("fold");b.hidden=p.type!=="look";$("openSettings").hidden=p.type==="look";if(p.type==="look")b.textContent=isSaved(p.id)?"Saved":"Save";b.setAttribute("aria-pressed",p.type==="look"&&isSaved(p.id));document.querySelectorAll("[data-save]").forEach(e=>e.setAttribute("aria-pressed",isSaved(+e.dataset.save)))}
 function goTo(i,smooth){i=Math.max(0,Math.min(pages.length-1,i));if(Math.abs(i-pos)<=1.01&&smooth!==false){settle(i);return}
   cancelAnimationFrame(frame);mount(i);const s=leaf(i)?.querySelector(".sheet");if(s)s.scrollTop=0;arrive(i);show(i)}
 
 /* ---- Turning the page: the sheet swings on its left edge and the free edge stays under the finger ---- */
 // pos 4.3 means page 4 is three tenths turned, with page 5 lying underneath.
-let pos=0,frame=0,drag=null,justDragged=false,seen=[];const DEPTH=1700;
+let turned=false,pos=0,frame=0,drag=null,justDragged=false,seen=[];const DEPTH=1700;
 const still=()=>window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches;
 function show(p){pos=p;const i=Math.floor(p+1e-4),f=Math.max(0,p-i),w=book.clientWidth,on=f>0?[i,i+1]:[i];on.forEach(mount);
   seen.filter(k=>!on.includes(k)).forEach(k=>leaf(k)?.classList.remove("seen"));seen=on;
@@ -178,6 +197,8 @@ book.addEventListener("click",e=>{const t=e.target.closest("button,[data-go]");i
 book.addEventListener("change",e=>{if(e.target.matches("[data-item]"))setOwned(e.target.dataset.item,e.target.checked)});
 book.addEventListener("input",e=>{const n=e.target.dataset.note;if(n){state.notes[n]=e.target.value;persist()}else if(e.target.id==="wardrobeSearch"){query=e.target.value;$("wardrobeList").innerHTML=wardrobeList()}});
 function rerender(change){const s=leaf(current).querySelector(".sheet"),top=s.scrollTop,x=s.querySelector(".chips").scrollLeft;change();s.innerHTML=pageHTML(current);dress(s);s.scrollTop=top;s.querySelector(".chips").scrollLeft=x}
+$("openSettings").onclick=()=>{markReading();$("settings").showModal()};$("closeSettings").onclick=()=>$("settings").close();
+$("settings").addEventListener("click",e=>{const d=e.target.dataset;if(e.target===$("settings")){if(e.clientY<$("settings").getBoundingClientRect().top)$("settings").close()}else if(d.size)setReading({size:+d.size});else if(d.paper)setReading({paper:d.paper})});
 $("toContents").onclick=()=>goTo(pageNamed("contents"));
 $("fold").onclick=()=>{const p=pages[current];if(p.type==="look"){leaf(current).querySelector(".sheet").scrollTo({top:0,behavior:"smooth"});toggleSave(p.id)}};
 
@@ -193,7 +214,7 @@ riffle.addEventListener("pointermove",e=>{if(riffleAt!==null)riffleTo(e.clientX)
 const endRiffle=ok=>()=>{if(riffleAt===null)return;const i=riffleAt;riffleAt=null;$("peek").classList.remove("open");if(ok&&i!==current)goTo(i,false);else arrive(current,true)};
 riffle.addEventListener("pointerup",endRiffle(true));riffle.addEventListener("pointercancel",endRiffle(false));
 riffle.addEventListener("keydown",e=>{if(e.key==="ArrowRight")goTo(current+1);else if(e.key==="ArrowLeft")goTo(current-1);else return;e.preventDefault();e.stopPropagation()});
-document.addEventListener("keydown",e=>{if($("loupe").open||e.target.matches?.("input,textarea"))return;if(e.key==="ArrowRight")goTo(current+1);if(e.key==="ArrowLeft")goTo(current-1)});
+document.addEventListener("keydown",e=>{if($("loupe").open||$("settings").open||e.target.matches?.("input,textarea"))return;if(e.key==="ArrowRight")goTo(current+1);if(e.key==="ArrowLeft")goTo(current-1)});
 
 /* ---- Gloss: light slides across the cover as the phone tilts ---- */
 let tilting=false,base=null;
@@ -227,10 +248,13 @@ let armed=0;
 function resetCopy(b){if(Date.now()-armed>4000){armed=Date.now();b.textContent="Tap again to clear saves, pieces and notes";b.classList.add("hot");setTimeout(()=>{b.textContent="Reset my copy";b.classList.remove("hot")},4000);return}
   armed=0;state={saved:[],owned:[...ownedInitial],notes:{}};persist();syncSave();[...mounted].forEach(i=>{if(i!==current){unmount(i);mount(i)}});b.textContent="Reset my copy";b.classList.remove("hot");toast("Your copy is reset")}
 // Android's back button: close the loupe, then go to the contents, then the cover, then leave.
-window.magazineBack=()=>{if($("loupe").open){$("loupe").close();return true}if(current>1){goTo(1,false);return true}if(current===1){goTo(0);return true}return false};
+window.magazineBack=()=>{for(const d of ["loupe","settings"])if($(d).open){$(d).close();return true}if(current>1){goTo(1,false);return true}if(current===1){goTo(0);return true}return false};
 
 try{const p=Number(localStorage.getItem(placeKey));if(Number.isInteger(p)&&pages[p])place=p}catch(e){}
-arrive(0,true);show(0);
+dressLeaves();arrive(0,true);show(0);
+// Until the first page has been turned, the cover lifts a little to show that it can.
+try{turned=!!localStorage.getItem(turnedKey)}catch(e){}
+if(!turned&&!still())setTimeout(function lift(){if(turned||pos!==0||drag||current||$("settings").open)return;const t0=performance.now(),step=now=>{if(drag||current)return;const t=Math.min(1,Math.max(0,(now-t0)/1300));show(.13*Math.sin(Math.PI*t)**2);if(t<1)frame=requestAnimationFrame(step);else{show(0);setTimeout(lift,5000)}};frame=requestAnimationFrame(step)},2600);
 if(document.fonts&&document.fonts.ready){const refit=()=>mounted.forEach(i=>fitTitles(leaf(i)));document.fonts.ready.then(refit);document.fonts.addEventListener?.("loadingdone",refit)}
 // The native app waits for this handshake before hiding its startup screen.
 if(nativeState||browserState)persist();

@@ -9,5 +9,5 @@
         <item name="android:colorAccent">#111012</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
-    <color name="icon_background">#302B25</color>
+    <color name="icon_background">#CF6A34</color>
 </resources>
