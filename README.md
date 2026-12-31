@@ -1,14 +1,23 @@
-# Fashion Check — OLLIE · Style Edit v1.0.1
+# Fashion Check — OLLIE v2.2.1
 
-A standalone personal fashion workbook built around the existing 2027 HTML file. Contains all 24 looks and 48 portraits, packaged as local assets. No application Internet or storage permissions are requested. Runway source links open in the user's installed browser, and workbook notes export through Android's document picker.
+A standalone personal fashion magazine for the phone. All 24 looks and 48 portraits are packaged as local assets; no application Internet or storage permissions are requested. Runway source links open in the user's installed browser, and notes export through Android's document picker.
 
 - Package: `com.ollie.styleedit`
-- Version: 1.0.1 (version code 2)
+- Version: 2.2.1 (version code 7)
 - Minimum Android: 8.0 / API 26
 - Target / compile SDK: 35
 - No third-party runtime libraries.
-- JavaScript interface restricted to the packaged workbook, with network content blocked.
-- Favourites, wardrobe checks and notes are mirrored to app-private native preferences and WebView DOM storage; previous in-app notes migrate from the original HTTPS origin where available. A separate HTML browser session is not automatically imported.
+- JavaScript interface restricted to the packaged magazine, with network content blocked.
+- Saved looks, owned pieces and notes use the same storage key and format as 1.0.1, so an in-place update keeps them.
+
+## How the magazine works
+
+- 33 pages: a cover that changes with the month, contents, the cut, four seasons of six stories, wardrobe, and behind the pages.
+- Swipe sideways to turn a page, scroll down to read a story, run a thumb along the bottom edge to flick through the issue.
+- Saving a look folds its corner. Tapping an outfit opens a pinch-to-zoom view with runway and everyday versions.
+- The wardrobe page ranks looks by how many of their pieces are owned and suggests the pieces that help most.
+- Aa opens reading settings: three text sizes, and white or evening paper. They are stored in WebView storage only.
+- The native shell adds haptic ticks (`tick`) and carries each page's colour behind the system bars (`setPageColour`). Back closes the zoom view, then goes to the contents, the cover, and out.
 
 ## Startup recovery in 1.0.1
 
@@ -19,22 +28,23 @@ A standalone personal fashion workbook built around the existing 2027 HTML file.
 
 ## Project structure
 
-- `workbook/index.template.html`: editable editorial workbook, styling, look data and interactions.
-- `workbook/images/`: eight generated image sheets containing the 48 runway/everyday portraits. Original reference photographs are not included.
-- `scripts/assemble-workbook.cjs`: packages the workbook and images as a single offline HTML file.
-- `src/main/`: Android WebView activity, manifest, and native resources.
-- `tests/`: JavaScript regression tests.
+- `workbook/content.js`: looks, seasons, pieces and sources.
+- `workbook/magazine.js`: art direction, page templates, page turning and saved state.
+- `workbook/magazine.css`, `workbook/index.template.html`, `workbook/fonts/`: design, shell and typefaces (SIL Open Font License).
+- `workbook/photos/`: photographs used in the app, made from `workbook/images/` by `scripts/prepare-photography.py`.
+- `workbook/editorial/`: larger editorial portraits for selected looks, made page-ready by `scripts/prepare-editorial.py`.
+- `scripts/assemble-workbook.cjs`: packs everything into a single offline HTML file.
+- `src/main/`: Android WebView activity, manifest and native resources.
+- `tests/`: `test-workbook.cjs` needs only Node; `test-browser.cjs` drives the magazine in a phone-sized Chromium and needs Playwright.
 
-## Preview the workbook
-
-Use Node.js 18+ and run:
+## Preview the magazine
 
 ```sh
-node scripts/assemble-workbook.cjs
-node tests/test-workbook.cjs
+node tests/test-workbook.cjs   # assembles, then checks
+node tests/test-browser.cjs
 ```
 
-Open `src/main/assets/index.html` in a modern browser. The generated file is self-contained; it is also the exact HTML used in the app.
+Open `src/main/assets/index.html` in a browser. It is the exact HTML used in the app.
 
 ## Build
 
@@ -51,14 +61,9 @@ export KEY_ALIAS=styleedit
 
 Optional: set `ECJ_JAR` to an Eclipse compiler JAR for environments without javac. For future releases, increment the version code and version name in the manifest and build script. Keep the same package and signing identity, or Android will reject in-place updates.
 
+To build a copy that installs next to the original app, for example when the original signing key is not available, also set `APP_ID=com.ollie.fashioncheck`. It starts with empty saves and notes.
+
 ## Verification
 
-- APK compiled and linked against API 35; DEX built with D8.
-- Signature verified using Android APK Signature Schemes v2 and v3.
-- Verified 4-byte ZIP alignment and APK archive integrity.
-- Original 8 image sheets match the browser workbook exactly, including all 48 portraits.
-- JavaScript model-level tests check 24 unique look dialogs, seasons, favourites, wardrobe, notes, zoom, the native export bridge call, readiness handshake, state migration, invalid state, and storage fallback.
-- Manifest checked: regular launchable Activity; no requested permissions.
-- No emulator or physical Android device available in the build environment. Actual installation, rendering, document-picker and lifecycle behaviour still need device testing.
-
-Run the interaction logic test with `node tests/test-workbook.cjs` from the repository root. This assembles the workbook first. The model-level tests are not a substitute for installation testing on a Galaxy S24.
+- APK compiled and linked against API 35, DEX built with D8, signature verified with schemes v2 and v3.
+- Both test files pass. No emulator or physical Android device was available, so haptics, tilt, system bar colours and installation still need checking on a phone.

@@ -8,6 +8,9 @@ node scripts/assemble-workbook.cjs
 : "${KEYSTORE:?Set KEYSTORE to the app private signing key}"
 : "${KEYSTORE_PASSWORD_FILE:?Set KEYSTORE_PASSWORD_FILE to file containing its password}"
 KEY_ALIAS="${KEY_ALIAS:-styleedit}"
+# Set APP_ID to install a copy next to the original app, for example when signing with a different key.
+APP_ID="${APP_ID:-com.ollie.styleedit}"
+APK="deliverables/Fashion-Check-v2.2.1.apk"
 BT="$ANDROID_BUILD_TOOLS"
 rm -rf build
 mkdir -p build/classes build/dex deliverables
@@ -17,10 +20,10 @@ else
   javac -source 8 -target 8 -bootclasspath "$ANDROID_PLATFORM_JAR:$BT/core-lambda-stubs.jar" -d build/classes $(find src/main/java -name '*.java')
 fi
 "$BT/aapt2" compile --dir src/main/res -o build/resources.zip
-"$BT/aapt2" link -I "$ANDROID_PLATFORM_JAR" --manifest src/main/AndroidManifest.xml -A src/main/assets --min-sdk-version 26 --target-sdk-version 35 --version-code 2 --version-name 1.0.1 -o build/base.apk build/resources.zip
+"$BT/aapt2" link -I "$ANDROID_PLATFORM_JAR" --manifest src/main/AndroidManifest.xml -A src/main/assets --min-sdk-version 26 --target-sdk-version 35 --rename-manifest-package "$APP_ID" --version-code 6 --version-name 2.2.1 -o build/base.apk build/resources.zip
 "$BT/d8" --min-api 26 --lib "$ANDROID_PLATFORM_JAR" --output build/dex $(find build/classes -name '*.class')
-zip -q -j build/base.apk build/dex/classes.dex
+zip -q -X -j build/base.apk build/dex/classes.dex
 "$BT/zipalign" -f -p 4 build/base.apk build/aligned.apk
-"$BT/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" --ks-pass "file:$KEYSTORE_PASSWORD_FILE" --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out deliverables/Ollie-Style-Edit-v1.0.1.apk build/aligned.apk
-"$BT/apksigner" verify --verbose --print-certs deliverables/Ollie-Style-Edit-v1.0.1.apk
-"$BT/zipalign" -c -v 4 deliverables/Ollie-Style-Edit-v1.0.1.apk
+"$BT/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" --ks-pass "file:$KEYSTORE_PASSWORD_FILE" --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$APK" build/aligned.apk
+"$BT/apksigner" verify --verbose --print-certs "$APK"
+"$BT/zipalign" -c 4 "$APK"

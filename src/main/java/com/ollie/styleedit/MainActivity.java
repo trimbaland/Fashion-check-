@@ -1,5 +1,6 @@
 package com.ollie.styleedit;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
@@ -15,6 +16,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -46,7 +48,7 @@ import java.util.Map;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
-    private static final int PAPER = Color.rgb(245,241,233);
+    private static final int PAPER = Color.WHITE;
     private static final int INK = Color.rgb(36,36,31);
     private static final String APP_URL = "https://appassets.androidplatform.net/assets/index.html";
     private static final String APP_HOST = "appassets.androidplatform.net";
@@ -70,6 +72,8 @@ public final class MainActivity extends Activity {
     private boolean ready;
     private int loadTicket;
     private String lastError = "";
+    private int pageColour = PAPER;
+    private ValueAnimator colourChange;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -123,6 +127,32 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void showPageColour(int colour, boolean light) {
+        try {
+            if (colourChange != null) colourChange.cancel();
+            colourChange = ValueAnimator.ofArgb(pageColour,colour);
+            colourChange.setDuration(250);
+            colourChange.addUpdateListener(a -> {
+                pageColour = (Integer)a.getAnimatedValue();
+                root.setBackgroundColor(pageColour);
+                getWindow().setStatusBarColor(pageColour);
+                getWindow().setNavigationBarColor(pageColour);
+            });
+            colourChange.start();
+            if (Build.VERSION.SDK_INT >= 30) {
+                WindowInsetsController controller = getWindow().getInsetsController();
+                int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS |
+                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                if (controller != null) controller.setSystemBarsAppearance(light ? bars : 0,bars);
+            } else {
+                getWindow().getDecorView().setSystemUiVisibility(light ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR |
+                    View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+            }
+        } catch (RuntimeException | LinkageError e) {
+            Log.w(TAG,"Page colour unavailable",e);
+        }
+    }
+
     private int dp(int px) {
         return Math.round(px * getResources().getDisplayMetrics().density);
     }
@@ -142,6 +172,7 @@ public final class MainActivity extends Activity {
         title.setText(heading);
         title.setTextColor(INK);
         title.setTextSize(27);
+        title.setTypeface(android.graphics.Typeface.SERIF);
         title.setGravity(Gravity.CENTER);
         panel.addView(title,new LinearLayout.LayoutParams(-1,-2));
         TextView body = new TextView(this);
@@ -157,7 +188,7 @@ public final class MainActivity extends Activity {
     }
 
     private void loading(String message) {
-        LinearLayout panel = statusPanel("OLLIE · Style Edit",message);
+        LinearLayout panel = statusPanel("OLLIE",message);
         ProgressBar progress = new ProgressBar(this);
         panel.addView(progress,new LinearLayout.LayoutParams(dp(36),dp(36)));
     }
@@ -168,7 +199,7 @@ public final class MainActivity extends Activity {
         ++loadTicket;
         lastError = error == null ? "Unknown startup failure" : error;
         Log.e(TAG,lastError);
-        LinearLayout panel = statusPanel("The workbook couldn't open.",
+        LinearLayout panel = statusPanel("The magazine couldn't open.",
             "Your saved looks and notes have not been cleared. Try reopening the viewer. If it happens again, copy the error details and send them to me.");
         Button retry = new Button(this);
         retry.setText("Retry");
@@ -184,7 +215,7 @@ public final class MainActivity extends Activity {
                     android.content.pm.PackageInfo info = WebView.getCurrentWebViewPackage();
                     if (info != null) provider = info.packageName + " " + info.versionName;
                 } catch (RuntimeException | LinkageError ignored) {}
-                String report = "OLLIE Style Edit 1.0.1\nAndroid " + Build.VERSION.RELEASE
+                String report = "OLLIE Fashion Check 2.2.1\nAndroid " + Build.VERSION.RELEASE
                     + " (API " + Build.VERSION.SDK_INT + ")\nWebView: " + provider
                     + "\nMode: " + (fallback ? "bundled file" : "direct HTML")
                     + "\nError: " + lastError;
@@ -216,7 +247,8 @@ public final class MainActivity extends Activity {
         ++loadTicket;
         ready = false; fallback = false; lastError = "";
         disposeViewer();
-        loading("Opening your offline lookbook…");
+        showPageColour(PAPER,true);
+        loading("Opening your magazine…");
         try {
             WebView view = new WebView(this);
             web = view;
@@ -333,7 +365,7 @@ public final class MainActivity extends Activity {
                 try {
                     InputStream input = getAssets().open("index.html");
                     Map<String,String> headers = new HashMap<>();
-                    headers.put("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'");
+                    headers.put("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'");
                     headers.put("Cache-Control","no-store");
                     headers.put("Referrer-Policy","no-referrer");
                     return new WebResourceResponse("text/html","UTF-8",200,"OK",headers,input);
@@ -410,6 +442,19 @@ public final class MainActivity extends Activity {
                 try { owner.clearHistory(); } catch (RuntimeException ignored) {}
             });
         }
+        /** A light tick under the finger as pages pass, or a firmer one when a corner folds. */
+        @JavascriptInterface public void tick(boolean firm) {
+            main.post(() -> {
+                if (web != owner) return;
+                owner.performHapticFeedback(firm ? HapticFeedbackConstants.VIRTUAL_KEY : HapticFeedbackConstants.CLOCK_TICK);
+            });
+        }
+        /** Carries the page's colour up behind the status bar and down behind the navigation bar. */
+        @JavascriptInterface public void setPageColour(String hex, boolean light) {
+            final int colour;
+            try { colour = Color.parseColor(hex); } catch (RuntimeException e) { return; }
+            main.post(() -> { if (web == owner && !isFinishing() && !isDestroyed()) showPageColour(colour,light); });
+        }
         @JavascriptInterface public String getState() {
             try { return prefs.getString("state",null); }
             catch (RuntimeException e) { return null; }
@@ -477,7 +522,7 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if (web == null || !ready) { finish(); return; }
         try {
-            web.evaluateJavascript("(function(){var d=document.querySelectorAll('dialog[open]');if(d.length){d[d.length-1].close();return true;}return false;})()",
+            web.evaluateJavascript("(function(){return !!(window.magazineBack&&window.magazineBack());})()",
                 result -> { if (!"true".equals(result)) finish(); });
         } catch (RuntimeException e) { finish(); }
     }
@@ -491,6 +536,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         ++loadTicket;
+        if (colourChange != null) colourChange.cancel();
         main.removeCallbacksAndMessages(null);
         disposeViewer();
         super.onDestroy();
